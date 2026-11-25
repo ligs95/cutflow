@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
+<title>CutFlow</title>
+<desc>左侧深色方块代表原图背景，右侧棋盘格代表已抠除的透明背景，红色圆形是同一个主体，横跨两侧。</desc>
+<defs>
+<clipPath id="round">
+<rect x="64" y="64" width="896" height="896" rx="200"/>
+</clipPath>
+<pattern id="chk" width="224" height="224" patternUnits="userSpaceOnUse" patternTransform="translate(64,64)">
+<rect width="112" height="112" fill="#F8F6F2"/>
+<rect x="112" width="112" height="112" fill="#CDC6BA"/>
+<rect y="112" width="112" height="112" fill="#CDC6BA"/>
+<rect x="112" y="112" width="112" height="112" fill="#F8F6F2"/>
+</pattern>
+</defs>
+<g clip-path="url(#round)">
+<rect x="64" y="64" width="448" height="896" fill="#2C2C2A"/>
+<rect x="512" y="64" width="448" height="896" fill="url(#chk)"/>
+</g>
+<circle cx="512" cy="512" r="235" fill="#AF392B"/>
+</svg>
