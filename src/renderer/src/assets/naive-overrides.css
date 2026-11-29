@@ -1,0 +1,15 @@
+/*
+ * naive-ui 预览层挂载在 body 下（teleport），scoped 样式无法命中，
+ * 统一在这里做少量全局覆盖。
+ */
+
+/* 大图预览遮罩加深，避免背景缩略图透过遮罩干扰视线 */
+.n-image-preview-overlay {
+  background: rgba(8, 10, 15, 0.94) !important;
+}
+
+/* 图片四周留出呼吸空间，底部额外留给工具栏，避免全屏时贴边 */
+.n-image-preview {
+  max-width: calc(100vw - 160px) !important;
+  max-height: calc(100vh - 160px) !important;
+}

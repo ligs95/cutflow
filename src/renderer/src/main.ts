@@ -1,6 +1,7 @@
 import './assets/main.css'
+import './assets/naive-overrides.css'
 
 import { createApp } from 'vue'
-import App from './App.vue'
+import Root from './Root.vue'
 
-createApp(App).mount('#app')
+createApp(Root).mount('#app')

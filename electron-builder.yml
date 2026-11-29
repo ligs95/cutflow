@@ -9,8 +9,22 @@ files:
   - '!{.eslintcache,eslint.config.mjs,.prettierignore,.prettierrc.yaml,dev-app-update.yml,CHANGELOG.md,README.md}'
   - '!{.env,.env.*,.npmrc,pnpm-lock.yaml}'
   - '!{tsconfig.json,tsconfig.node.json,tsconfig.web.json}'
+  # 模型走 extraResources，避免被塞进 asar 导致包体翻倍
+  - '!resources/models/**'
+# 抠图模型放在安装目录的 resources/models，主进程按 process.resourcesPath 读取
+extraResources:
+  - from: resources/models
+    to: models
+    filter:
+      - '**/*.onnx'
 asarUnpack:
   - resources/**
+  # 推理进程入口与共享 chunk 解包，utility process 从磁盘加载更稳妥
+  - 'out/main/**'
+  # 原生模块必须解包，否则 asar 内无法加载 .node
+  - '**/node_modules/onnxruntime-node/**'
+  - '**/node_modules/sharp/**'
+  - '**/node_modules/@img/**'
 win:
   executableName: cutflow
   icon: build/icon.ico

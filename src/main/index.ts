@@ -1,12 +1,19 @@
-import { app, shell, BrowserWindow, ipcMain } from 'electron'
-import { join } from 'path'
+import { app, shell, BrowserWindow } from 'electron'
+import { join } from 'node:path'
 import { electronApp, optimizer, is } from '@electron-toolkit/utils'
+import { createMediaAccess, registerMediaProtocol, registerMediaScheme } from './media-access'
+import { registerDialogIpc } from './ipc/dialog'
+import { registerMediaIpc } from './ipc/media'
+import { registerCutoutIpc } from './ipc/cutout'
+import { cutoutService } from './cutout/service'
 // `?asset` 让 electron-vite 在构建时把图标复制到产物目录并返回运行时可用的绝对路径
 // 使用 PNG 作为窗口图标：Linux/Windows 均可解析，macOS 由 app bundle 的 icns 提供
 import icon from '../../resources/icon.png?asset'
 
+// 协议特权必须在 app ready 之前注册，因此放在模块顶层执行
+registerMediaScheme()
+
 function createWindow(): void {
-  // Create the browser window.
   const mainWindow = new BrowserWindow({
     width: 900,
     height: 670,
@@ -38,9 +45,6 @@ function createWindow(): void {
   }
 }
 
-// This method will be called when Electron has finished
-// initialization and is ready to create browser windows.
-// Some APIs can only be used after this event occurs.
 app.whenReady().then(() => {
   // Set app user model id for windows
   electronApp.setAppUserModelId('com.electron')
@@ -52,8 +56,12 @@ app.whenReady().then(() => {
     optimizer.watchWindowShortcuts(window)
   })
 
-  // IPC test
-  ipcMain.on('ping', () => console.log('pong'))
+  // 协议白名单在图片列表与抠图之间共享，实例只创建一次
+  const access = createMediaAccess()
+  registerMediaProtocol(access)
+  registerDialogIpc()
+  registerMediaIpc(access)
+  registerCutoutIpc(access)
 
   createWindow()
 
@@ -73,5 +81,10 @@ app.on('window-all-closed', () => {
   }
 })
 
-// In this file you can include the rest of your app's specific main process
-// code. You can also put them in separate files and require them here.
+/**
+ * 退出前结束推理进程
+ * 推理跑在 utility process 里，主进程退出时直接结束它，避免 ONNX Runtime 的原生销毁流程拖住主进程
+ */
+app.on('before-quit', () => {
+  cutoutService.dispose()
+})
