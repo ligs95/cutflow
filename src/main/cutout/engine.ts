@@ -6,9 +6,6 @@ import type { CutoutModelSpec } from './specs'
 /** 模型输入边长（两个模型都是 1024） */
 const INPUT_SIZE = 1024
 
-/** 结果图最长边上限，避免超大图占用过多内存 */
-export const MAX_OUTPUT_SIZE = 2048
-
 /**
  * 宽高比超出该区间才启用保比例推理（letterbox）
  * 长条图直接拉伸会把短边分辨率压没，必须保比例；正常比例拉伸反而更准
@@ -91,15 +88,11 @@ async function runCutout(options: CutoutRunOptions): Promise<CutoutImage | null>
   const session = await getSession(modelPath)
   if (cancelled()) return null
 
-  // 解码 + 按最长边限制尺寸；EXIF 方向交给 sharp 的 rotate() 处理
+  // 解码保持原图尺寸：这里一旦缩放，输出分辨率就会低于原图
+  // EXIF 方向交给 rotate()，info 拿到的是旋转后的真实尺寸
+  const sourceMeta = await sharp(sourcePath).metadata()
   const { data, info } = await sharp(sourcePath)
     .rotate()
-    .resize({
-      width: MAX_OUTPUT_SIZE,
-      height: MAX_OUTPUT_SIZE,
-      fit: 'inside',
-      withoutEnlargement: true
-    })
     .ensureAlpha()
     .raw()
     .toBuffer({ resolveWithObject: true })
@@ -207,9 +200,12 @@ async function runCutout(options: CutoutRunOptions): Promise<CutoutImage | null>
     rgba[s + 3] = Math.round((data[s + 3] * mask[i]) / 255)
   }
 
-  const png = await sharp(rgba, { raw: { width, height, channels: 4 } })
-    .png({ compressionLevel: 6 })
-    .toBuffer()
+  // 从 raw 重建 PNG 会丢掉密度信息，不写回去的话 PS/预览里会显示成 72 ppi
+  let output = sharp(rgba, { raw: { width, height, channels: 4 } }).png({ compressionLevel: 6 })
+  if (sourceMeta.density) {
+    output = output.withMetadata({ density: sourceMeta.density })
+  }
+  const png = await output.toBuffer()
 
   if (cancelled()) return null
 
