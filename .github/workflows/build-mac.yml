@@ -13,9 +13,9 @@ on:
 
 jobs:
   build-mac:
-    # macos-14 起的运行器是 Apple Silicon，产物即 arm64 dmg
+    # macos-latest 当前解析为 macOS 15 (Apple Silicon)，产物即 arm64 dmg
     # 注意：onnxruntime-node 目前只有 darwin/arm64 二进制，不要尝试 x64/universal
-    runs-on: macos-14
+    runs-on: macos-latest
     permissions:
       contents: write
 
