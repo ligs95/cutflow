@@ -1,28 +1,33 @@
-# cutflow
+# CutFlow
 
-An Electron application with Vue and TypeScript
+本地运行的批量抠图桌面应用。选择一个图片目录，逐张送入 ONNX 分割模型推理，输出透明底 PNG 到同级的「目录名_result」文件夹。全程离线，图片不上传。
 
-## Recommended IDE Setup
+> 详细的项目介绍（目录结构、运行时架构、关键设计）见 [docs/项目介绍.md](docs/项目介绍.md)。
 
-- [VSCode](https://code.visualstudio.com/) + [ESLint](https://marketplace.visualstudio.com/items?itemName=dbaeumer.vscode-eslint) + [Prettier](https://marketplace.visualstudio.com/items?itemName=esbenp.prettier-vscode) + [Volar](https://marketplace.visualstudio.com/items?itemName=Vue.volar)
+## 功能
 
-## Project Setup
+- 选择工作目录，自动列出图片（JPG / PNG / GIF / WebP / AVIF / BMP / SVG，最多 500 张，自然排序）
+- 三栏工作区：文件列表 / 原图 / 抠图结果，切图不打断进行中的任务
+- 单张抠图与批量抠图（串行执行，跳过已完成，可随时停止）
+- 双模型可选：BiRefNet 轻量版（质量优先）与 BRIA RMBG-1.4（速度优先），模型缺失时自动禁用
+- 分阶段进度提示、取消（Esc）、按住对比原图、耗时展示
+- 最近使用目录（最多 6 条）、上次工作目录与模型选择持久化
+- 深浅色跟随系统
 
-### Install
+## 技术栈
+
+Electron 44 · Vue 3 + TypeScript · Naive UI · ONNX Runtime（CPU 推理）· sharp · electron-vite · electron-builder
+
+## 快速开始
 
 ```bash
-$ npm install
+npm install
+npm run dev
 ```
 
-### Development
+### 模型权重
 
-```bash
-$ npm run dev
-```
-
-## 抠图模型
-
-推理在主进程通过 `onnxruntime-node` 执行，图片解码与缩放用 `sharp`，模型权重放在 `resources/models`（体积大，未纳入版本管理）：
+权重体积大，不纳入版本管理，需要手动放到 `resources/models/`：
 
 ```
 resources/models/
@@ -30,23 +35,24 @@ resources/models/
   bria-rmbg/bria-rmbg.onnx                           176 MB  速度优先，约 0.5-2 秒/张
 ```
 
-缺少权重时从旧项目拷贝（路径按实际调整），或直接让界面上对应模型显示「未安装」：
+不放置也不影响应用运行，对应模型会在界面上显示「未安装」。
+
+## 打包
 
 ```bash
-cp -r D:/remove-bg/models/birefnet-general-lite D:/remove-bg/models/bria-rmbg resources/models/
+npm run build:win    # Windows 安装包（NSIS，向导式，可选安装目录）
+npm run build:mac    # macOS dmg（需在 macOS 上构建）
+npm run build:linux  # Linux（AppImage / snap / deb）
 ```
 
-打包时该目录由 electron-builder 的 `extraResources` 复制到安装目录的 `resources/models`，主进程通过 `process.resourcesPath` 读取。
+> 注意：仓库里请只保留一种包管理器的 lockfile。`package-lock.json` 与 `pnpm-lock.yaml` 同时存在时，electron-builder 会退化为按「启动构建的命令」猜测包管理器，用 pnpm 启动而依赖是 npm 安装的，会导致 `sharp` / `onnxruntime-node` 漏打包。
 
-### Build
+## 已知限制
 
-```bash
-# For windows
-$ npm run build:win
+- 模型权重需手动放置，仓库不包含
+- macOS 产物未签名未公证，首次打开需右键「打开」或 `xattr -cr`；当前 `onnxruntime-node` 仅提供 darwin/arm64 二进制，Intel Mac 上推理不可用
+- 模型输出为 1024×1024 遮罩，超大图边缘相对柔和
 
-# For macOS
-$ npm run build:mac
+## 许可证
 
-# For Linux
-$ npm run build:linux
-```
+[MIT](LICENSE)
