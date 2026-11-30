@@ -13,9 +13,9 @@ on:
 
 jobs:
   build-mac:
-    # macos-latest 当前解析为 macOS 15 (Apple Silicon)，产物即 arm64 dmg
+    # macos-14 镜像已被 GitHub 于 2026-11-02 下线，统一用 macos-15（Apple Silicon，产物为 arm64 dmg）
     # 注意：onnxruntime-node 目前只有 darwin/arm64 二进制，不要尝试 x64/universal
-    runs-on: macos-latest
+    runs-on: macos-15
     permissions:
       contents: write
 
