@@ -1,0 +1,74 @@
+# GitHub Actions 打 macOS 包
+# 前置条件：在仓库 Releases 里建一个名为 models 的 release，上传两个权重文件：
+#   - birefnet-general-lite.onnx（244 MB）
+#   - bria-rmbg.onnx（176 MB）
+# 触发方式：手动 workflow_dispatch，或推送 v* 标签（同时发 Release）
+name: build-mac
+
+on:
+  workflow_dispatch:
+  push:
+    tags:
+      - 'v*'
+
+jobs:
+  build-mac:
+    # macos-14 起的运行器是 Apple Silicon，产物即 arm64 dmg
+    # 注意：onnxruntime-node 目前只有 darwin/arm64 二进制，不要尝试 x64/universal
+    runs-on: macos-14
+    permissions:
+      contents: write
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+
+      - name: 安装依赖
+        # darwin 平台的 sharp / onnxruntime 二进制在这一步自动就位
+        run: npm ci
+
+      - name: 下载模型权重
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          mkdir -p resources/models/birefnet-general-lite resources/models/bria-rmbg
+          gh release download models \
+            --repo "$GITHUB_REPOSITORY" \
+            --pattern 'birefnet-general-lite.onnx' \
+            --dir resources/models/birefnet-general-lite
+          gh release download models \
+            --repo "$GITHUB_REPOSITORY" \
+            --pattern 'bria-rmbg.onnx' \
+            --dir resources/models/bria-rmbg
+
+      - name: 校验模型就位
+        run: |
+          ls -lh resources/models/*/*.onnx
+          test -f resources/models/birefnet-general-lite/birefnet-general-lite.onnx
+          test -f resources/models/bria-rmbg/bria-rmbg.onnx
+
+      - name: 打包
+        # 含 typecheck + electron-vite build + electron-builder --mac
+        run: npm run build:mac
+
+      - name: 上传构建产物
+        uses: actions/upload-artifact@v4
+        with:
+          name: cutflow-mac
+          path: |
+            dist/*.dmg
+            dist/*.zip
+          if-no-files-found: error
+          retention-days: 7
+
+      - name: 发布 Release
+        if: startsWith(github.ref, 'refs/tags/')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            dist/*.dmg
+            dist/*.zip
