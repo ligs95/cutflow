@@ -33,6 +33,11 @@ nsis:
   shortcutName: ${productName}
   uninstallDisplayName: ${productName}
   createDesktopShortcut: always
+  oneClick: false
+  perMachine: true
+  selectPerMachineByDefault: true
+  # 只对 assisted 安装器生效：必须显式打开，否则不出现目录选择页
+  allowToChangeInstallationDirectory: true
 mac:
   icon: build/icon.icns
   entitlementsInherit: build/entitlements.mac.plist
