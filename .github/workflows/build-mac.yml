@@ -1,5 +1,5 @@
 # GitHub Actions 打 macOS 包
-# 前置条件：在仓库 Releases 里建一个 tag 为 model-weights 的 release，上传两个权重文件：
+# 前置条件：权重文件作为附件存放在 v-0.1 release 上（见下方 WEIGHTS_RELEASE 变量）：
 #   - birefnet-general-lite.onnx（244 MB）
 #   - bria-rmbg.onnx（176 MB）
 # 触发方式：手动 workflow_dispatch，或推送 v* 标签（同时发 Release）
@@ -18,6 +18,9 @@ jobs:
     runs-on: macos-15
     permissions:
       contents: write
+    # 存放 onnx 权重附件的 release 标签
+    env:
+      WEIGHTS_RELEASE: v-0.1
 
     steps:
       - uses: actions/checkout@v4
@@ -36,11 +39,11 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           mkdir -p resources/models/birefnet-general-lite resources/models/bria-rmbg
-          gh release download model-weights \
+          gh release download "$WEIGHTS_RELEASE" \
             --repo "$GITHUB_REPOSITORY" \
             --pattern 'birefnet-general-lite.onnx' \
             --dir resources/models/birefnet-general-lite
-          gh release download model-weights \
+          gh release download "$WEIGHTS_RELEASE" \
             --repo "$GITHUB_REPOSITORY" \
             --pattern 'bria-rmbg.onnx' \
             --dir resources/models/bria-rmbg
