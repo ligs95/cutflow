@@ -1,5 +1,5 @@
 # GitHub Actions 打 macOS 包
-# 前置条件：在仓库 Releases 里建一个名为 models 的 release，上传两个权重文件：
+# 前置条件：在仓库 Releases 里建一个 tag 为 model-weights 的 release，上传两个权重文件：
 #   - birefnet-general-lite.onnx（244 MB）
 #   - bria-rmbg.onnx（176 MB）
 # 触发方式：手动 workflow_dispatch，或推送 v* 标签（同时发 Release）
