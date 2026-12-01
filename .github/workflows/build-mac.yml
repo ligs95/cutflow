@@ -36,11 +36,11 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           mkdir -p resources/models/birefnet-general-lite resources/models/bria-rmbg
-          gh release download models \
+          gh release download model-weights \
             --repo "$GITHUB_REPOSITORY" \
             --pattern 'birefnet-general-lite.onnx' \
             --dir resources/models/birefnet-general-lite
-          gh release download models \
+          gh release download model-weights \
             --repo "$GITHUB_REPOSITORY" \
             --pattern 'bria-rmbg.onnx' \
             --dir resources/models/bria-rmbg
