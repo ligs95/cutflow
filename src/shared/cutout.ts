@@ -9,6 +9,19 @@ export type CutoutModelId = 'birefnet-lite' | 'rmbg14'
 /** 默认模型：主体判断最稳，适合作为兜底 */
 export const DEFAULT_CUTOUT_MODEL: CutoutModelId = 'birefnet-lite'
 
+/** 自定义最长边的像素上限，避免异常尺寸传入图片处理管线 */
+export const MAX_CUTOUT_EDGE = 32768
+
+/** 输出尺寸：原图或等比缩小后的最长边上限（像素），不放大小图 */
+export type CutoutResolution = 'original' | number
+
+export function isCutoutResolution(value: unknown): value is CutoutResolution {
+  return (
+    value === 'original' ||
+    (typeof value === 'number' && Number.isInteger(value) && value >= 1 && value <= MAX_CUTOUT_EDGE)
+  )
+}
+
 /** 模型列表项：模型文件缺失时 available 为 false，界面上禁用 */
 export interface CutoutModelInfo {
   id: CutoutModelId
@@ -31,7 +44,7 @@ export interface CutoutProgress {
 
 /** 一次抠图的产物 */
 export interface CutoutResult {
-  /** 结果文件绝对路径（位于系统临时目录下） */
+  /** 结果文件绝对路径（位于源目录同级的结果目录下） */
   path: string
   /** 可直接用于 <img src> 的自定义协议地址 */
   url: string
@@ -39,6 +52,11 @@ export interface CutoutResult {
   durationMs: number
   /** 结果文件字节数 */
   size: number
+  /** 实际输出像素尺寸 */
+  width: number
+  height: number
+  /** 本次任务选择的输出尺寸 */
+  resolution: CutoutResolution
 }
 
 /**

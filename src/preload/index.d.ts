@@ -4,7 +4,8 @@ import type {
   CutoutModelId,
   CutoutModelInfo,
   CutoutOutcome,
-  CutoutProgress
+  CutoutProgress,
+  CutoutResolution
 } from '../shared/cutout'
 
 /** preload 通过 contextBridge 暴露给渲染进程的自定义 API */
@@ -18,7 +19,11 @@ export interface Api {
   /** 列出可用抠图模型 */
   listCutoutModels: () => Promise<CutoutModelInfo[]>
   /** 对指定图片执行抠图，取消时返回 cancelled 状态 */
-  runCutout: (sourcePath: string, modelId?: CutoutModelId) => Promise<CutoutOutcome>
+  runCutout: (
+    sourcePath: string,
+    modelId?: CutoutModelId,
+    resolution?: CutoutResolution
+  ) => Promise<CutoutOutcome>
   /** 订阅抠图阶段变化，返回取消订阅函数 */
   onCutoutProgress: (listener: (progress: CutoutProgress) => void) => () => void
   /** 取消正在进行的抠图，返回是否成功取消 */

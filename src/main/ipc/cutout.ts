@@ -2,6 +2,7 @@ import { ipcMain } from 'electron'
 import { mkdir, stat, writeFile } from 'node:fs/promises'
 import { basename, extname, join, resolve } from 'node:path'
 import { MEDIA_SCHEME } from '../../shared/media'
+import { isCutoutResolution } from '../../shared/cutout'
 import type {
   CutoutModelId,
   CutoutModelInfo,
@@ -21,9 +22,17 @@ export function registerCutoutIpc(access: MediaAccess): void {
   // 执行抠图：推理在独立进程中完成，结果直接写入「源目录名_result」
   ipcMain.handle(
     'cutout:run',
-    async (event, rawPath?: unknown, rawModel?: unknown): Promise<CutoutOutcome> => {
+    async (
+      event,
+      rawPath?: unknown,
+      rawModel?: unknown,
+      rawResolution: unknown = 'original'
+    ): Promise<CutoutOutcome> => {
       if (typeof rawPath !== 'string' || !rawPath.trim()) {
         throw new Error('无效的图片路径')
+      }
+      if (!isCutoutResolution(rawResolution)) {
+        throw new Error('无效的输出分辨率')
       }
 
       const sourcePath = resolve(rawPath)
@@ -50,7 +59,13 @@ export function registerCutoutIpc(access: MediaAccess): void {
         event.sender.send('cutout:progress', progress)
       }
 
-      const image = await cutoutService.run({ sourcePath, modelId, modelPath, onStage })
+      const image = await cutoutService.run({
+        sourcePath,
+        modelId,
+        modelPath,
+        resolution: rawResolution,
+        onStage
+      })
       if (!image) return { status: 'cancelled' }
 
       await mkdir(resultDir, { recursive: true })
@@ -61,9 +76,12 @@ export function registerCutoutIpc(access: MediaAccess): void {
 
       const result: CutoutResult = {
         path: resultPath,
-        url: `${MEDIA_SCHEME}://local/?path=${encodeURIComponent(resultPath)}`,
+        url: `${MEDIA_SCHEME}://local/?path=${encodeURIComponent(resultPath)}&t=${Date.now()}`,
         durationMs: Date.now() - startedAt,
-        size: image.png.byteLength
+        size: image.png.byteLength,
+        width: image.width,
+        height: image.height,
+        resolution: rawResolution
       }
 
       return { status: 'done', result }

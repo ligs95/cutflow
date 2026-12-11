@@ -5,7 +5,8 @@ import type {
   CutoutModelId,
   CutoutModelInfo,
   CutoutOutcome,
-  CutoutProgress
+  CutoutProgress,
+  CutoutResolution
 } from '../shared/cutout'
 
 // Custom APIs for renderer（保持最小暴露面）
@@ -41,9 +42,13 @@ const api = {
    * 对指定图片执行抠图
    * @param sourcePath 源图绝对路径，必须位于当前查看的目录内
    * @param modelId 使用的模型，省略时由主进程用默认模型
+   * @param resolution 输出分辨率，省略时保留原图尺寸
    */
-  runCutout: (sourcePath: string, modelId?: CutoutModelId): Promise<CutoutOutcome> =>
-    ipcRenderer.invoke('cutout:run', sourcePath, modelId),
+  runCutout: (
+    sourcePath: string,
+    modelId?: CutoutModelId,
+    resolution?: CutoutResolution
+  ): Promise<CutoutOutcome> => ipcRenderer.invoke('cutout:run', sourcePath, modelId, resolution),
 
   /**
    * 订阅抠图阶段变化

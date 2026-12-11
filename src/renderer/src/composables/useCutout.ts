@@ -1,5 +1,11 @@
 import { onScopeDispose, reactive } from 'vue'
-import type { CutoutModelId, CutoutPhase, CutoutResult, CutoutStage } from '../../../shared/cutout'
+import type {
+  CutoutModelId,
+  CutoutPhase,
+  CutoutResolution,
+  CutoutResult,
+  CutoutStage
+} from '../../../shared/cutout'
 import { toErrorMessage } from '../utils/error'
 
 /** 单张图片的抠图状态 */
@@ -15,7 +21,7 @@ export interface UseCutoutApi {
   /** 读取某张图片的状态；从未处理过的图片返回稳定的空闲状态 */
   stateOf: (path: string) => CutoutState
   /** 发起抠图，重复触发会被忽略 */
-  run: (path: string, modelId?: CutoutModelId) => Promise<void>
+  run: (path: string, modelId?: CutoutModelId, resolution?: CutoutResolution) => Promise<void>
   /** 取消进行中的抠图，状态立即回到空闲 */
   cancel: (path: string) => Promise<void>
 }
@@ -56,7 +62,11 @@ export function useCutout(): UseCutoutApi {
     return states.get(path) as CutoutState
   }
 
-  async function run(path: string, modelId?: CutoutModelId): Promise<void> {
+  async function run(
+    path: string,
+    modelId?: CutoutModelId,
+    resolution: CutoutResolution = 'original'
+  ): Promise<void> {
     if (!path) return
     // 处理中不可重复触发，避免同一张图并发执行
     if (states.get(path)?.phase === 'processing') return
@@ -76,7 +86,7 @@ export function useCutout(): UseCutoutApi {
         throw new Error('preload 未就绪，无法执行抠图')
       }
 
-      const outcome = await window.api.runCutout(path, modelId)
+      const outcome = await window.api.runCutout(path, modelId, resolution)
       if (!isLatest()) return
 
       if (outcome.status === 'cancelled') {

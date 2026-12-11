@@ -1,6 +1,6 @@
 import sharp from 'sharp'
 import type { InferenceSession, Tensor } from 'onnxruntime-node'
-import type { CutoutStage } from '../../shared/cutout'
+import type { CutoutResolution, CutoutStage } from '../../shared/cutout'
 import type { CutoutModelSpec } from './specs'
 
 /** 模型输入边长（两个模型都是 1024） */
@@ -63,6 +63,8 @@ export interface CutoutRunOptions {
   spec: CutoutModelSpec
   /** 权重文件绝对路径 */
   modelPath: string
+  /** 输出最长边限制，省略时保留原图尺寸 */
+  resolution?: CutoutResolution
   /** 阶段回调，用于界面进度提示 */
   onStage?: (stage: CutoutStage) => void
   /** 取消检查：推理本身无法中断，只在阶段切换处生效 */
@@ -81,7 +83,7 @@ export function cutoutImage(options: CutoutRunOptions): Promise<CutoutImage | nu
 }
 
 async function runCutout(options: CutoutRunOptions): Promise<CutoutImage | null> {
-  const { sourcePath, spec, modelPath, onStage, isCancelled } = options
+  const { sourcePath, spec, modelPath, resolution = 'original', onStage, isCancelled } = options
   const cancelled = (): boolean => isCancelled?.() === true
 
   onStage?.('loading')
@@ -202,12 +204,19 @@ async function runCutout(options: CutoutRunOptions): Promise<CutoutImage | null>
 
   // 从 raw 重建 PNG 会丢掉密度信息，不写回去的话 PS/预览里会显示成 72 ppi
   let output = sharp(rgba, { raw: { width, height, channels: 4 } }).png({ compressionLevel: 6 })
+  if (resolution !== 'original') {
+    output = output.resize(resolution, resolution, {
+      fit: 'inside',
+      withoutEnlargement: true,
+      kernel: 'lanczos3'
+    })
+  }
   if (sourceMeta.density) {
     output = output.withMetadata({ density: sourceMeta.density })
   }
-  const png = await output.toBuffer()
+  const { data: png, info: outputInfo } = await output.toBuffer({ resolveWithObject: true })
 
   if (cancelled()) return null
 
-  return { png, width, height }
+  return { png, width: outputInfo.width, height: outputInfo.height }
 }

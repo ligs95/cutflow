@@ -1,4 +1,4 @@
-import type { CutoutModelId, CutoutStage } from '../../shared/cutout'
+import type { CutoutModelId, CutoutResolution, CutoutStage } from '../../shared/cutout'
 
 /** 主进程发给推理进程的请求 */
 export interface WorkerRunRequest {
@@ -7,6 +7,7 @@ export interface WorkerRunRequest {
   sourcePath: string
   modelId: CutoutModelId
   modelPath: string
+  resolution?: CutoutResolution
 }
 
 export interface WorkerCancelRequest {

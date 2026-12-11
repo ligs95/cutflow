@@ -1,13 +1,14 @@
 import { utilityProcess } from 'electron'
 import type { UtilityProcess } from 'electron'
 import { join } from 'node:path'
-import type { CutoutModelId, CutoutStage } from '../../shared/cutout'
+import type { CutoutModelId, CutoutResolution, CutoutStage } from '../../shared/cutout'
 import type { WorkerRequest, WorkerResponse } from './protocol'
 
 export interface CutoutRequest {
   sourcePath: string
   modelId: CutoutModelId
   modelPath: string
+  resolution?: CutoutResolution
   /** 阶段回调，用于界面进度提示 */
   onStage?: (stage: CutoutStage) => void
 }
@@ -141,7 +142,8 @@ class CutoutService {
         type: 'run',
         sourcePath: request.sourcePath,
         modelId: request.modelId,
-        modelPath: request.modelPath
+        modelPath: request.modelPath,
+        resolution: request.resolution
       })
     })
   }

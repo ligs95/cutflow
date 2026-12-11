@@ -16,13 +16,14 @@ function send(message: WorkerResponse): void {
 }
 
 async function handleRun(request: Extract<WorkerRequest, { type: 'run' }>): Promise<void> {
-  const { id, sourcePath, modelId, modelPath } = request
+  const { id, sourcePath, modelId, modelPath, resolution } = request
 
   try {
     const image = await cutoutImage({
       sourcePath,
       spec: MODELS[modelId],
       modelPath,
+      resolution,
       onStage: (stage) => send({ id, type: 'stage', stage }),
       isCancelled: () => cancelled.has(id)
     })

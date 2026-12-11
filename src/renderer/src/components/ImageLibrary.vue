@@ -20,10 +20,49 @@
             </template>
             {{ modelHint }}
           </n-tooltip>
+          <div class="resolution-control">
+            <span id="cutout-resolution-label" class="resolution-control__label">输出分辨率</span>
+            <n-tooltip trigger="hover">
+              <template #trigger>
+                <n-select
+                  v-model:value="resolutionMode"
+                  class="resolution-select"
+                  size="small"
+                  aria-labelledby="cutout-resolution-label"
+                  :options="resolutionOptions"
+                  :disabled="loading || batchRunning"
+                />
+              </template>
+              按最长边等比缩小，不放大小图；重新抠图会覆盖原结果。
+            </n-tooltip>
+            <template v-if="resolutionMode === 'custom'">
+              <n-input
+                v-model:value="customEdgeText"
+                class="resolution-input"
+                size="small"
+                :input-props="{
+                  inputmode: 'numeric',
+                  'aria-label': '自定义最长边（px）',
+                  'aria-describedby': 'cutout-custom-edge-hint'
+                }"
+                :status="resolutionError ? 'error' : undefined"
+                :disabled="loading || batchRunning"
+                placeholder="输入最长边"
+              >
+                <template #suffix>px</template>
+              </n-input>
+              <span id="cutout-custom-edge-hint" class="resolution-control__hint">
+                1–{{ MAX_CUTOUT_EDGE }} px（整数）
+              </span>
+              <span v-if="resolutionError" class="resolution-control__error" role="alert">
+                {{ resolutionError }}
+              </span>
+            </template>
+          </div>
           <n-button
             v-if="!batchRunning"
             type="primary"
-            :disabled="loading || images.length === 0"
+            :disabled="loading || images.length === 0 || resolution === null"
             @click="runAll"
           >
             全部抠图
@@ -81,6 +120,7 @@
                   class="file__run"
                   type="button"
                   :title="`对 ${image.name} 执行抠图`"
+                  :disabled="loading || batchRunning || resolution === null"
                   @click="startCutout(image)"
                 >
                   抠图
@@ -125,6 +165,9 @@
           :image="selectedImage"
           :state="cutoutState"
           :result-folder="resultFolderName"
+          :disabled="
+            batchRunning || (cutoutState.phase !== 'processing' && (loading || resolution === null))
+          "
           @run="startCutout(selectedImage)"
           @cancel="cancelCutout(selectedImage)"
         />
@@ -139,6 +182,7 @@ import {
   NButton,
   NEmpty,
   NImage,
+  NInput,
   NPageHeader,
   NResult,
   NScrollbar,
@@ -147,8 +191,13 @@ import {
   NTooltip
 } from 'naive-ui'
 import type { ImageFile } from '../../../shared/media'
-import { DEFAULT_CUTOUT_MODEL } from '../../../shared/cutout'
-import type { CutoutModelId, CutoutModelInfo, CutoutPhase } from '../../../shared/cutout'
+import { DEFAULT_CUTOUT_MODEL, isCutoutResolution, MAX_CUTOUT_EDGE } from '../../../shared/cutout'
+import type {
+  CutoutModelId,
+  CutoutModelInfo,
+  CutoutPhase,
+  CutoutResolution
+} from '../../../shared/cutout'
 import { useCutout } from '../composables/useCutout'
 import type { CutoutState } from '../composables/useCutout'
 import StatePanel from './StatePanel.vue'
@@ -204,6 +253,69 @@ const modelId = ref<CutoutModelId>(
   (localStorage.getItem(MODEL_KEY) as CutoutModelId | null) ?? DEFAULT_CUTOUT_MODEL
 )
 
+/** 兼容旧分辨率记录，并独立记忆上次有效的自定义最长边 */
+const RESOLUTION_KEY = 'cutflow:cutout-resolution'
+const CUSTOM_EDGE_KEY = 'cutflow:cutout-custom-edge'
+const presetEdges = [1024, 2048, 4096]
+const savedResolution = localStorage.getItem(RESOLUTION_KEY)
+const parsedResolution =
+  savedResolution === 'original'
+    ? savedResolution
+    : savedResolution?.trim()
+      ? Number(savedResolution)
+      : null
+const savedCustomEdge = localStorage.getItem(CUSTOM_EDGE_KEY)
+const parsedCustomEdge = savedCustomEdge?.trim() ? Number(savedCustomEdge) : null
+const restoredResolution = isCutoutResolution(parsedResolution) ? parsedResolution : 'original'
+const resolutionMode = ref<'original' | number | 'custom'>(
+  typeof restoredResolution === 'number' && !presetEdges.includes(restoredResolution)
+    ? 'custom'
+    : restoredResolution
+)
+const customEdgeText = ref(
+  resolutionMode.value === 'custom' && typeof restoredResolution === 'number'
+    ? String(restoredResolution)
+    : typeof parsedCustomEdge === 'number' && isCutoutResolution(parsedCustomEdge)
+      ? String(parsedCustomEdge)
+      : ''
+)
+// 保留原始文本，避免无效输入被数字控件自动修正或沿用旧值。
+const customLongestEdge = computed<number | null>(() => {
+  const text = customEdgeText.value.trim()
+  if (!/^\d+$/.test(text)) return null
+  const value = Number(text)
+  return isCutoutResolution(value) ? value : null
+})
+
+const resolution = computed<CutoutResolution | null>(() => {
+  const value = resolutionMode.value === 'custom' ? customLongestEdge.value : resolutionMode.value
+  return isCutoutResolution(value) ? value : null
+})
+const resolutionError = computed<string>(() => {
+  if (resolutionMode.value !== 'custom' || resolution.value !== null) return ''
+  return customEdgeText.value.trim() === ''
+    ? '请输入自定义最长边（px）'
+    : `最长边必须为 1–${MAX_CUTOUT_EDGE} 之间的整数（px）`
+})
+const resolutionOptions = [
+  { label: '原图', value: 'original' },
+  ...presetEdges.map((edge) => ({ label: `最长边 ${edge} px`, value: edge })),
+  { label: '自定义最长边', value: 'custom' }
+]
+
+watch(resolution, (value) => {
+  if (value !== null) localStorage.setItem(RESOLUTION_KEY, String(value))
+})
+watch(
+  customLongestEdge,
+  (value) => {
+    if (typeof value === 'number' && isCutoutResolution(value)) {
+      localStorage.setItem(CUSTOM_EDGE_KEY, String(value))
+    }
+  },
+  { immediate: true }
+)
+
 const modelOptions = computed(() =>
   models.value.map((model) => ({
     label: model.available ? model.label : `${model.label}（未安装）`,
@@ -245,12 +357,13 @@ function phaseOf(path: string): CutoutPhase {
 }
 
 function startCutout(image: ImageFile | null): void {
-  if (!image || props.loading) return
-  void run(image.path, modelId.value)
+  const currentResolution = resolution.value
+  if (!image || props.loading || batchRunning.value || currentResolution === null) return
+  void run(image.path, modelId.value, currentResolution)
 }
 
 function cancelCutout(image: ImageFile | null): void {
-  if (!image) return
+  if (!image || batchRunning.value) return
   void cancel(image.path)
 }
 
@@ -260,27 +373,34 @@ const batchTotal = ref(0)
 const batchDone = ref(0)
 /** 当前正在处理的那张，停止时用于立即取消 */
 let batchCurrent: string | null = null
+let batchStopped = false
 
 /** 结果目录由主进程按「源目录名_result」生成，这里只用于界面提示 */
 const resultFolderName = computed<string>(() => `${folderName.value}_result`)
 
 async function runAll(): Promise<void> {
-  if (batchRunning.value || props.loading) return
+  const batchResolution = resolution.value
+  if (batchRunning.value || props.loading || batchResolution === null) return
 
-  // 已完成的不重复处理：需要重做可以选中单张「重新抠图」
-  const pending = props.images.filter((image) => stateOf(image.path).phase !== 'done')
+  // 固定本轮配置，只跳过输出尺寸相同的已完成结果
+  const batchModelId = modelId.value
+  const pending = props.images.filter((image) => {
+    const state = stateOf(image.path)
+    return state.phase !== 'done' || state.result?.resolution !== batchResolution
+  })
   if (pending.length === 0) return
 
   batchRunning.value = true
+  batchStopped = false
   batchTotal.value = pending.length
   batchDone.value = 0
 
   try {
     for (const image of pending) {
-      if (!batchRunning.value) break
+      if (batchStopped) break
 
       batchCurrent = image.path
-      await run(image.path, modelId.value)
+      await run(image.path, batchModelId, batchResolution)
       batchCurrent = null
       batchDone.value += 1
     }
@@ -294,12 +414,14 @@ async function runAll(): Promise<void> {
 function stopBatch(): void {
   if (!batchRunning.value) return
 
-  batchRunning.value = false
+  // 等当前任务退出后再解锁控件，避免取消期间启动另一批任务
+  batchStopped = true
   if (batchCurrent) void cancel(batchCurrent)
 }
 
 /** 全局快捷键：Enter 开始 / Esc 取消 */
 function onKeydown(event: KeyboardEvent): void {
+  if (batchRunning.value) return
   const target = event.target as HTMLElement | null
   // 输入类元素内的按键交给控件自己处理
   if (target && /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName)) return
@@ -339,12 +461,49 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown))
 
 .library__actions {
   display: flex;
+  flex-wrap: wrap;
   gap: 10px;
   align-items: center;
 }
 
 .model-select {
+  flex: none;
   width: 196px;
+}
+
+.resolution-control {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  max-width: 100%;
+  gap: 8px;
+  align-items: center;
+}
+
+.resolution-control__label {
+  font-size: 12px;
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+
+.resolution-select {
+  flex: none;
+  width: 170px;
+}
+
+.resolution-input {
+  flex: none;
+  width: 160px;
+}
+
+.resolution-control__hint {
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+.resolution-control__error {
+  font-size: 12px;
+  color: #e88080;
 }
 
 .library__body {

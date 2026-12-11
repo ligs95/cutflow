@@ -15,7 +15,9 @@
         >
           <n-button size="tiny" quaternary>按住对比</n-button>
         </span>
-        <n-button size="tiny" quaternary @click="emit('run')">重新抠图</n-button>
+        <n-button size="tiny" quaternary :disabled="disabled" @click="emit('run')">
+          重新抠图
+        </n-button>
       </div>
     </header>
 
@@ -28,7 +30,9 @@
           </template>
         </n-empty>
         <div class="pane__cta">
-          <n-button type="primary" :disabled="!image" @click="emit('run')">开始抠图</n-button>
+          <n-button type="primary" :disabled="!image || disabled" @click="emit('run')"
+            >开始抠图</n-button
+          >
           <span class="pane__kbd">Enter</span>
         </div>
       </div>
@@ -40,7 +44,9 @@
       <div class="pane__overlay">
         <n-spin size="large" />
         <p class="pane__hint">{{ stageText }}</p>
-        <n-button size="tiny" quaternary @click="emit('cancel')">取消</n-button>
+        <n-button size="tiny" quaternary :disabled="disabled" @click="emit('cancel')">
+          取消
+        </n-button>
       </div>
     </div>
 
@@ -55,6 +61,9 @@
         :alt="comparing ? '原图' : '抠图结果'"
       />
       <span v-if="comparing" class="pane__flag">原图</span>
+      <span class="pane__dimensions">
+        {{ state.result.width }} × {{ state.result.height }} px
+      </span>
     </div>
 
     <!-- 失败 -->
@@ -62,7 +71,7 @@
       <div class="pane__empty">
         <n-result status="error" title="抠图失败" :description="state.error">
           <template #footer>
-            <n-button size="small" @click="emit('run')">重试</n-button>
+            <n-button size="small" :disabled="disabled" @click="emit('run')">重试</n-button>
           </template>
         </n-result>
       </div>
@@ -83,6 +92,8 @@ interface Props {
   state: CutoutState
   /** 结果自动保存的目录名，仅用于文案提示 */
   resultFolder: string
+  /** 批量处理中禁用额外的单张操作 */
+  disabled?: boolean
 }
 
 const props = defineProps<Props>()
@@ -274,6 +285,18 @@ const stageText = computed<string>(() => {
   background: rgba(15, 23, 42, 0.62);
   font-size: 11px;
   color: #fff;
+}
+
+.pane__dimensions {
+  position: absolute;
+  right: 10px;
+  bottom: 10px;
+  padding: 3px 8px;
+  border-radius: 8px;
+  background: rgba(15, 23, 42, 0.62);
+  font-size: 11px;
+  color: #fff;
+  pointer-events: none;
 }
 
 @media (prefers-color-scheme: dark) {
