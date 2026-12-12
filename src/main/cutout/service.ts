@@ -25,12 +25,16 @@ const RUN_TIMEOUT_MS = 180_000
 /** 空闲多久后释放推理进程：模型常驻会占 300-500MB，长时间不用就该还回去 */
 const IDLE_SHUTDOWN_MS = 5 * 60_000
 
+/** 进程崩溃后的重试次数：换新进程重跑一次，避免单张失败中断整批 */
+const MAX_RETRIES = 1
+
 interface PendingRun {
-  sourcePath: string
-  onStage?: (stage: CutoutStage) => void
+  request: CutoutRequest
   resolve: (image: CutoutImage | null) => void
   reject: (error: Error) => void
   timer: NodeJS.Timeout
+  /** 已重试次数，进程崩溃后换新进程重跑，避免单次崩溃让整批任务中断 */
+  attempts: number
 }
 
 /**
@@ -66,15 +70,24 @@ class CutoutService {
     child.stderr?.on('data', (chunk: Buffer) => console.error('[cutout]', String(chunk).trim()))
 
     child.on('message', (message: WorkerResponse) => this.handleMessage(message))
-    child.on('exit', () => {
+    child.on('exit', (code) => {
       // 旧进程退出时可能已经有新进程接管，别误清新进程的任务
       if (this.child !== child) return
 
-      // 进程意外退出时把所有等待中的任务标记为失败，下一次调用会重新拉起
       this.child = null
-      const pending = [...this.pending.values()]
+      console.error('[cutflow] 抠图进程退出，code =', code)
+
+      // 进程意外退出：先换新进程重跑一次，仍失败才把任务标记为失败
+      const pending = [...this.pending]
       this.pending.clear()
-      for (const run of pending) {
+      for (const [id, run] of pending) {
+        if (run.attempts < MAX_RETRIES) {
+          run.attempts += 1
+          this.pending.set(id, run)
+          this.dispatch(id)
+          continue
+        }
+
         clearTimeout(run.timer)
         run.reject(new Error('抠图进程异常退出，请重试'))
       }
@@ -89,7 +102,7 @@ class CutoutService {
     if (!run) return
 
     if (message.type === 'stage') {
-      run.onStage?.(message.stage)
+      run.request.onStage?.(message.stage)
       return
     }
 
@@ -118,7 +131,7 @@ class CutoutService {
       this.idleTimer = null
     }
 
-    const child = this.ensureChild()
+    this.ensureChild()
     const id = this.nextId++
 
     return new Promise<CutoutImage | null>((resolve, reject) => {
@@ -130,22 +143,37 @@ class CutoutService {
       }, RUN_TIMEOUT_MS)
 
       this.pending.set(id, {
-        sourcePath: request.sourcePath,
-        onStage: request.onStage,
+        request,
         resolve,
         reject,
-        timer
+        timer,
+        attempts: 0
       })
 
-      child.postMessage({
+      this.dispatch(id)
+    })
+  }
+
+  /** 把任务投递给推理进程；进程崩溃重启后用同一入口重发 */
+  private dispatch(id: number): void {
+    const run = this.pending.get(id)
+    if (!run) return
+
+    try {
+      this.ensureChild().postMessage({
         id,
         type: 'run',
-        sourcePath: request.sourcePath,
-        modelId: request.modelId,
-        modelPath: request.modelPath,
-        resolution: request.resolution
+        sourcePath: run.request.sourcePath,
+        modelId: run.request.modelId,
+        modelPath: run.request.modelPath,
+        resolution: run.request.resolution
       })
-    })
+    } catch (error) {
+      // 投递失败（进程刚好退出）不再重试，直接让调用方感知
+      this.pending.delete(id)
+      clearTimeout(run.timer)
+      run.reject(error instanceof Error ? error : new Error(String(error)))
+    }
   }
 
   /** 取消某张图片正在进行的任务 */
@@ -154,7 +182,7 @@ class CutoutService {
 
     let cancelled = false
     for (const [id, run] of this.pending) {
-      if (run.sourcePath !== sourcePath) continue
+      if (run.request.sourcePath !== sourcePath) continue
       this.child.postMessage({ id, type: 'cancel' } satisfies WorkerRequest)
       cancelled = true
     }

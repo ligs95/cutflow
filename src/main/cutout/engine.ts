@@ -50,7 +50,11 @@ async function getSession(modelPath: string): Promise<InferenceSession> {
     graphOptimizationLevel: 'all',
     // 关闭内存池：默认池会让 BiRefNet 常驻 4-6GB 内存（且逐次增长），
     // 关闭后稳定在 340MB 左右，单张推理只慢约 10%
-    enableCpuMemArena: false
+    enableCpuMemArena: false,
+    // 必须同时关闭内存复用模式：没有内存池托底时，复用模式把首轮推理的缓冲区地址缓存下来，
+    // 首轮结束后这些缓冲区被释放，第二次推理写进已释放内存，进程直接崩溃
+    // （Electron 里表现为批量抠图跑到第二张就「抠图进程异常退出」）
+    enableMemPattern: false
   })
 
   cached = { path: modelPath, session }
