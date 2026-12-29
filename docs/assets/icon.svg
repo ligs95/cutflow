@@ -1,0 +1,47 @@
+
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+<defs>
+  <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+    <stop offset="0" stop-color="#2B4B93"/><stop offset="0.5" stop-color="#182E5E"/><stop offset="1" stop-color="#0C152C"/>
+  </linearGradient>
+  <radialGradient id="halo" cx="0.34" cy="0.22" r="0.85">
+    <stop offset="0" stop-color="#6E9BFF" stop-opacity="0.30"/><stop offset="1" stop-color="#6E9BFF" stop-opacity="0"/>
+  </radialGradient>
+  <linearGradient id="coral" x1="0" y1="0" x2="0" y2="1">
+    <stop offset="0" stop-color="#FFC79F"/><stop offset="0.34" stop-color="#FF8A5A"/><stop offset="0.7" stop-color="#E9512F"/><stop offset="1" stop-color="#AE2F22"/>
+  </linearGradient>
+  <linearGradient id="ring" x1="0" y1="0" x2="1" y2="1">
+    <stop offset="0" stop-color="#9FE0FF"/><stop offset="1" stop-color="#5FB4FF"/>
+  </linearGradient>
+  <pattern id="chk" width="104" height="104" patternUnits="userSpaceOnUse">
+    <rect width="104" height="104" fill="#F1F5FF"/>
+    <rect width="52" height="52" fill="#C7D4EE"/><rect x="52" y="52" width="52" height="52" fill="#C7D4EE"/>
+  </pattern>
+  <linearGradient id="chkShade" x1="0" y1="0" x2="0.4" y2="1">
+    <stop offset="0" stop-color="#FFFFFF" stop-opacity="0.15"/>
+    <stop offset="1" stop-color="#0C152C" stop-opacity="0.18"/>
+  </linearGradient>
+  <clipPath id="tileClip">
+    <rect x="56" y="56" width="912" height="912" rx="232"/>
+  </clipPath>
+</defs>
+<rect x="56" y="56" width="912" height="912" rx="232" fill="url(#bg)"/>
+<g clip-path="url(#tileClip)">
+<rect x="0" y="0" width="1024" height="1024" fill="url(#halo)"/>
+</g>
+  <g clip-path="url(#tileClip)">
+    <path d="M 728 968 L 968 968 L 968 728 A 240 240 0 0 0 824 776 Z" fill="url(#chk)"/>
+    <path d="M 728 968 L 968 968 L 968 728 A 240 240 0 0 0 824 776 Z" fill="url(#chkShade)"/>
+    <!-- 掀角内侧投影 -->
+    <path d="M 728 968 L 968 968 L 968 728 A 240 240 0 0 0 824 776" fill="none" stroke="#060D1B" stroke-width="5" stroke-opacity="0.30"/>
+    <!-- 掀角顶缘高光 -->
+    <path d="M 728 968 L 968 968 L 968 728 A 240 240 0 0 0 824 776" fill="none" stroke="#FFFFFF" stroke-width="2" stroke-opacity="0.4"/>
+  </g>
+  <g>
+    <path d="M 506 316 C 576 316 648 398 648 500 C 648 602 576 684 506 684 C 404 684 332 602 332 500 C 332 398 404 316 506 316 Z" fill="url(#coral)"/>
+    <ellipse cx="466" cy="408" rx="56" ry="34" fill="#FFFFFF" fill-opacity="0.20" transform="rotate(-24 466 408)"/>
+  </g>
+  <circle cx="506" cy="502" r="252" fill="none" stroke="url(#ring)" stroke-width="12" stroke-dasharray="46 30" stroke-linecap="round"/>
+  <g transform="translate(784,300)">
+    <path d="M 0 -30 L 8 -8 L 30 0 L 8 8 L 0 30 L -8 8 L -30 0 L -8 -8 Z" fill="#9FE0FF"/>
+  </g><rect x="56" y="56" width="912" height="912" rx="232" fill="none" stroke="#FFFFFF" stroke-opacity="0.10" stroke-width="3"/></svg>
