@@ -2,7 +2,7 @@
 # 前置条件：权重文件作为附件存放在 v-0.1 release 上（见下方 WEIGHTS_RELEASE 变量）：
 #   - birefnet-general-lite.onnx（244 MB）
 #   - bria-rmbg.onnx（176 MB）
-# 触发方式：手动 workflow_dispatch，或推送 v* 标签（同时发 Release）
+# 手动运行和推送 v* 标签都构建两种架构，只有推送版本标签才发布。
 name: build-mac
 
 on:
@@ -13,26 +13,39 @@ on:
 
 jobs:
   build-mac:
-    # macos-14 镜像已被 GitHub 于 2026-11-02 下线，统一用 macos-15（Apple Silicon，产物为 arm64 dmg）
-    # 注意：onnxruntime-node 目前只有 darwin/arm64 二进制，不要尝试 x64/universal
-    runs-on: macos-15
+    name: macOS (${{ matrix.arch }})
+    strategy:
+      fail-fast: false
+      matrix:
+        arch: [arm64, x64]
+    runs-on: ${{ matrix.arch == 'x64' && 'macos-15-intel' || 'macos-15' }}
     permissions:
-      contents: write
+      contents: read
     # 存放 onnx 权重附件的 release 标签
     env:
       WEIGHTS_RELEASE: v-0.1
 
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      # 仅修改 Intel runner 的临时副本，保持版本声明和 npm 锁文件同步。
+      - name: Intel Mac 使用 ONNX Runtime 1.23.2
+        if: matrix.arch == 'x64'
+        run: git apply build/mac-x64/dependencies.patch
 
       - uses: actions/setup-node@v4
         with:
-          node-version: 20
+          node-version: 24
+          architecture: ${{ matrix.arch }}
           cache: npm
 
       - name: 安装依赖
-        # darwin 平台的 sharp / onnxruntime 二进制在这一步自动就位
-        run: npm ci
+        run: |
+          test "$(node -p 'process.platform + "/" + process.arch')" = 'darwin/${{ matrix.arch }}'
+          npm ci --include=optional
+          node -e 'const ort = require("onnxruntime-node"); console.log(ort.env.versions, require("sharp").versions.vips)'
 
       - name: 下载模型权重
         env:
@@ -48,28 +61,57 @@ jobs:
             --pattern 'bria-rmbg.onnx' \
             --dir resources/models/bria-rmbg
 
-      - name: 校验模型就位
+      - name: 核对两个模型的 SHA-256
         run: |
-          ls -lh resources/models/*/*.onnx
-          test -f resources/models/birefnet-general-lite/birefnet-general-lite.onnx
-          test -f resources/models/bria-rmbg/bria-rmbg.onnx
+          shasum -a 256 -c <<'CHECKSUMS'
+          b69359ea66471e57f59099d2e84146091a0534d0d56aa2e33d6bc1ef5e92ccca  resources/models/birefnet-general-lite/birefnet-general-lite.onnx
+          8cafcf770b06757c4eaced21b1a88e57fd2b66de01b8045f35f01535ba742e0f  resources/models/bria-rmbg/bria-rmbg.onnx
+          CHECKSUMS
 
       - name: 打包
-        # 含 typecheck + electron-vite build + electron-builder --mac
-        run: npm run build:mac
+        run: npm run build:mac -- --${{ matrix.arch }} --publish never
+
+      - name: 用 Electron 子进程测试应用包里的抠图代码
+        timeout-minutes: 12
+        run: |
+          set -- dist/mac*/cutflow.app/Contents/Resources
+          test "$#" = 1
+          test -f "$1/app.asar"
+          test -f "dist/cutflow-$(node -p 'require("./package.json").version')-${{ matrix.arch }}.dmg"
+          ./node_modules/.bin/electron build/mac-x64/check-worker.cjs "$1" '${{ matrix.arch }}'
 
       - name: 上传构建产物
         uses: actions/upload-artifact@v4
         with:
-          name: cutflow-mac
+          name: cutflow-mac-${{ matrix.arch }}
           path: |
             dist/*.dmg
             dist/*.zip
           if-no-files-found: error
           retention-days: 7
 
+  release:
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+    needs: build-mac
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: cutflow-mac-*
+          path: dist
+          merge-multiple: true
+      - name: 检查两个架构的安装包
+        run: |
+          for arch in arm64 x64; do
+            dmgs=(dist/cutflow-*-"$arch".dmg)
+            if [[ ${#dmgs[@]} -ne 1 || ! -s "${dmgs[0]}" ]]; then
+              echo "::error::请检查 $arch 构建产物，每个架构应有一个非空的 DMG 安装包。"
+              exit 1
+            fi
+          done
       - name: 发布 Release
-        if: startsWith(github.ref, 'refs/tags/')
         uses: softprops/action-gh-release@v2
         with:
           files: |

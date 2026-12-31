@@ -318,7 +318,7 @@ watch(
 
 const modelOptions = computed(() =>
   models.value.map((model) => ({
-    label: model.available ? model.label : `${model.label}（未安装）`,
+    label: model.available ? model.label : `${model.label}（文件缺失）`,
     value: model.id,
     disabled: !model.available
   }))

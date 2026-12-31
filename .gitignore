@@ -5,5 +5,5 @@ out
 .DS_Store
 .eslintcache
 *.log*
-# 模型权重体积大，不入库；从 remove-bg 项目拷贝到 resources/models
+# Mac 构建工作流自动获取模型并打入安装包，模型文件不纳入 Git
 resources/models
