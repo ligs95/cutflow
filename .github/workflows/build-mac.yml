@@ -2,7 +2,7 @@
 # 前置条件：权重文件作为附件存放在 v-0.1 release 上（见下方 WEIGHTS_RELEASE 变量）：
 #   - birefnet-general-lite.onnx（244 MB）
 #   - bria-rmbg.onnx（176 MB）
-# 手动构建同时测试两种架构。推送 v* 标签时仍只构建和发布 ARM64。
+# 手动运行和推送 v* 标签都构建两种架构，只有推送版本标签才发布。
 name: build-mac
 
 on:
@@ -17,7 +17,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        arch: ${{ fromJSON(github.event_name == 'workflow_dispatch' && '["arm64","x64"]' || '["arm64"]') }}
+        arch: [arm64, x64]
     runs-on: ${{ matrix.arch == 'x64' && 'macos-15-intel' || 'macos-15' }}
     permissions:
       contents: read
@@ -102,6 +102,15 @@ jobs:
           pattern: cutflow-mac-*
           path: dist
           merge-multiple: true
+      - name: 检查两个架构的安装包
+        run: |
+          for arch in arm64 x64; do
+            dmgs=(dist/cutflow-*-"$arch".dmg)
+            if [[ ${#dmgs[@]} -ne 1 || ! -s "${dmgs[0]}" ]]; then
+              echo "::error::请检查 $arch 构建产物，每个架构应有一个非空的 DMG 安装包。"
+              exit 1
+            fi
+          done
       - name: 发布 Release
         uses: softprops/action-gh-release@v2
         with:

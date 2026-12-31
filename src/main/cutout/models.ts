@@ -15,7 +15,7 @@ export function isCutoutModelId(value: unknown): value is CutoutModelId {
 
 /**
  * 模型根目录
- * 开发时读源码目录下的 resources/models，打包后由 electron-builder 的 extraResources 放到 resources/models
+ * 开发时读项目的 resources/models，打包后读应用资源目录中的内置模型。
  */
 export function modelRoot(): string {
   return app.isPackaged
@@ -42,7 +42,10 @@ export function resolveModel(id: CutoutModelId): { spec: CutoutModelSpec; path: 
   const spec = MODELS[id]
   const path = modelFile(spec)
   if (!existsSync(path)) {
-    throw new Error(`缺少模型文件：${path}，请将模型放到 resources/models 后重启应用`)
+    if (app.isPackaged) {
+      throw new Error(`找不到内置模型「${spec.label}」。请重新下载并安装 CutFlow。`)
+    }
+    throw new Error(`找不到模型文件「${path}」。请参阅 docs/项目介绍.md 中的开发环境说明。`)
   }
   return { spec, path }
 }
