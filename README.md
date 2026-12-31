@@ -10,10 +10,15 @@
 
 **官方安装包已内置 BiRefNet 轻量版和 BRIA RMBG-1.4。** 安装后选择图片文件夹就能离线抠图，无需另行下载模型或设置存放路径。
 
-在苹果菜单的「关于本机」中查看芯片或处理器，然后前往 [GitHub Releases](https://github.com/ligs95/cutflow/releases/latest) 选择 Mac 安装包。
+前往 [GitHub Releases](https://github.com/ligs95/cutflow/releases/latest)，在 **Assets** 中按设备选择安装包。
 
-- Apple M 系列芯片选 `-arm64.dmg`。
-- Intel 处理器选 `-x64.dmg`。正式版 v0.1.1 的 Mac 安装包仅适用于 Apple 芯片，请选择提供 x64 安装包的版本。
+| 设备                    | 安装包文件名后缀 |
+| ----------------------- | ---------------- |
+| Windows x64             | `-setup.exe`     |
+| Mac（Apple M 系列芯片） | `-arm64.dmg`     |
+| Mac（Intel 处理器）     | `-x64.dmg`       |
+
+不确定 Mac 使用哪种芯片时，打开苹果菜单中的「关于本机」，查看「芯片」或「处理器」。[查看安装步骤](docs/使用指南.md#下载与安装)
 
 项目主页（GitHub Pages）：<https://ligs95.github.io/cutflow/>
 

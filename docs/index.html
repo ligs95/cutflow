@@ -560,6 +560,14 @@
         color: rgba(255, 255, 255, 0.74);
       }
 
+      .download__panel .download__note {
+        margin-top: 12px;
+      }
+
+      .download__panel strong {
+        white-space: nowrap;
+      }
+
       .download__actions {
         display: flex;
         flex-wrap: wrap;
@@ -731,7 +739,7 @@
               >
             </div>
             <ul class="hero__meta">
-              <li>支持 Apple 芯片和 Intel Mac</li>
+              <li>支持 Windows x64、Apple 芯片 Mac 和 Intel Mac</li>
               <li>内置双抠图模型</li>
               <li>自己掌控输出分辨率</li>
             </ul>
@@ -886,11 +894,12 @@
         <div class="wrap">
           <div class="download__panel">
             <div>
-              <h2>准备好把背景去掉了吗？</h2>
-              <p>
-                在「关于本机」查看芯片或处理器。Apple M 系列选 -arm64.dmg，Intel Mac 选 -x64.dmg。
-                正式版 v0.1.1 仅提供 Apple 芯片版。安装包内置两种模型，尚未经过 Apple 公证。
-              </p>
+              <h2>选择适合你电脑的安装包</h2>
+              <p>Windows x64 选 <strong>-setup.exe</strong></p>
+              <p>Mac（Apple M 系列）选 <strong>-arm64.dmg</strong></p>
+              <p>Mac（Intel）选 <strong>-x64.dmg</strong></p>
+              <p class="download__note">在「关于本机」中查看芯片或处理器。</p>
+              <p>Windows 版未签名，Mac 版未公证。</p>
             </div>
             <div class="download__actions">
               <a class="btn btn--dark" href="https://github.com/ligs95/cutflow/releases/latest">
